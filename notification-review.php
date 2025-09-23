@@ -2,8 +2,8 @@
 /*
 Plugin Name: Notification Review for Gravity Forms
 Plugin URI:  https://grantbivens.com/notification-review.html
-Description: Adds a "notification Review" submenu item under Forms to display a table of all Gravity Forms notification with Send To, From Name, From Email, Reply To, BCC, and Subject, with filtering by form status, form title, and search by email or subject.
-Version: 1.1
+Description: Adds a "Notification Review" submenu item under Forms to display a table of all Gravity Forms notification with Send To, From Name, From Email, Reply To, BCC, and Subject, with filtering by form status, form title, and search by email or subject.
+Version: 1.2
 Author: Grant Bivens
 Author URI: https://www.grantbivens.com
 License: GPLv2
@@ -21,14 +21,14 @@ if (!class_exists('GFAPI')) {
 // Add submenu with high priority to appear at the bottom
 add_action('admin_menu', 'notification_review_add_submenu', 999);
 
-// Enqueue stylesheet and script for the notification Review page
+// Enqueue stylesheet and script for the Notification Review page
 add_action('admin_enqueue_scripts', 'notification_review_enqueue_assets');
 
 function notification_review_add_submenu() {
 	add_submenu_page(
 		'gf_edit_forms', // Parent slug
-		'notification Review',
-		'notification Review',
+		'Notification Review',
+		'Notification Review',
 		'manage_options', // Capability
 		'notification_review',
 		'notification_review_page_callback'
@@ -68,7 +68,7 @@ function notification_review_page_callback() {
 
 	?>
 	<div class="wrap">
-		<h1>notification Review</h1>
+		<h1>Notification Review</h1>
 		<form method="get" action="<?php echo esc_url(admin_url('admin.php')); ?>" id="notification-review-form">
 			<input type="hidden" name="page" value="<?php echo esc_attr( $page_value ); ?>" />
 			<?php wp_nonce_field('notification_review_action', 'notification_review_nonce'); ?>
@@ -92,7 +92,7 @@ class notification_Review_Table extends WP_List_Table {
 	public function __construct() {
 		parent::__construct([
 			'singular' => 'notification',
-			'plural' => 'notification',
+			'plural' => 'notifications',
 			'ajax' => false
 		]);
 		$this->compute_data();
@@ -125,8 +125,8 @@ class notification_Review_Table extends WP_List_Table {
 				continue;
 			}
 
-			$notification = isset($form['notification']) ? $form['notification'] : [];
-			foreach ($notification as $notif_id => $notif) {
+			$notifications = isset($form['notifications']) ? $form['notifications'] : [];
+			foreach ($notifications as $notif_id => $notif) {
 				$row = [
 					'form_id' => $form['id'],
 					'form_title' => $form['title'],

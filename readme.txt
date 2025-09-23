@@ -4,7 +4,7 @@ Tags: gravity forms, notifications, email, form management, admin
 Requires at least: 6.0
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.1
+Stable tag: 1.2
 License: GPLv2
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,9 @@ After activating the plugin, go to the "Forms" menu in the WordPress admin and s
 3. This is an example showing all notifications of a single form.
 
 == Changelog ==
+= 1.2 =
+- Fixed incorrect call to $form['notifications'] causing the table of notifications to not return anything
+
 = 1.1 =
 - Updating plugin name and function references to match
 
