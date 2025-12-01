@@ -1,9 +1,9 @@
 <?php
 /*
 Plugin Name: Notification Review for Gravity Forms
-Plugin URI:  https://grantbivens.com/notification-review.html
+Plugin URI: https://grantbivens.com/notification-review.html
 Description: Adds a "Notification Review" submenu item under Forms to display a table of all Gravity Forms notification with Send To, From Name, From Email, Reply To, BCC, and Subject, with filtering by form status, form title, and search by email or subject.
-Version: 1.2
+Version: 1.3
 Author: Grant Bivens
 Author URI: https://www.grantbivens.com
 License: GPLv2
@@ -25,7 +25,7 @@ add_action('admin_menu', 'notification_review_add_submenu', 999);
 add_action('admin_enqueue_scripts', 'notification_review_enqueue_assets');
 
 function notification_review_add_submenu() {
-	add_submenu_page(
+	$hook = add_submenu_page(
 		'gf_edit_forms', // Parent slug
 		'Notification Review',
 		'Notification Review',
@@ -33,6 +33,11 @@ function notification_review_add_submenu() {
 		'notification_review',
 		'notification_review_page_callback'
 	);
+
+	// Instantiate the table early to enable Screen Options (column toggles)
+	add_action( 'load-' . $hook, function() {
+		new notification_Review_Table();
+	} );
 }
 
 function notification_review_enqueue_assets($hook) {
@@ -61,12 +66,13 @@ function notification_review_page_callback() {
 
 	// Set default page value
 	$page_value = 'notification_review';
+
 	// Check nonce before accessing $_REQUEST['page']
 	if ( isset( $_REQUEST['notification_review_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['notification_review_nonce'] ) ), 'notification_review_action' ) && isset( $_REQUEST['page'] ) ) {
 		$page_value = sanitize_text_field( wp_unslash( $_REQUEST['page'] ) );
 	}
-
 	?>
+	
 	<div class="wrap">
 		<h1>Notification Review</h1>
 		<form method="get" action="<?php echo esc_url(admin_url('admin.php')); ?>" id="notification-review-form">
@@ -95,6 +101,7 @@ class notification_Review_Table extends WP_List_Table {
 			'plural' => 'notifications',
 			'ajax' => false
 		]);
+		
 		$this->compute_data();
 	}
 
@@ -102,52 +109,75 @@ class notification_Review_Table extends WP_List_Table {
 		$forms = GFAPI::get_forms(null, false); // Include inactive forms
 		$status = 'active';
 		$selected_form_id = 'all';
+		$notif_status = 'all';
+
 		if ( isset( $_REQUEST['notification_review_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['notification_review_nonce'] ) ), 'notification_review_action' ) ) {
 			$status = isset( $_REQUEST['status'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['status'] ) ) : 'active';
 			$selected_form_id = isset( $_REQUEST['form_id'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['form_id'] ) ) : 'all';
+			$notif_status = isset( $_REQUEST['notif_status'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['notif_status'] ) ) : 'all';
 		}
+
 		// Validate status
 		if ( ! in_array( $status, [ 'all', 'active', 'inactive' ], true ) ) {
 			$status = 'active';
 		}
+
 		// Validate selected_form_id (either 'all' or numeric)
 		if ( $selected_form_id !== 'all' && ! is_numeric( $selected_form_id ) ) {
 			$selected_form_id = 'all';
 		}
+
+		// Validate notif_status
+		if ( ! in_array( $notif_status, [ 'all', 'active', 'inactive' ], true ) ) {
+			$notif_status = 'all';
+		}
+
 		$data = [];
 
 		foreach ($forms as $form) {
 			$form_status = isset($form['is_active']) && (string) $form['is_active'] === '1' ? 'active' : 'inactive';
+
 			if ($status !== 'all' && $form_status !== $status) {
 				continue;
 			}
+
 			if ($selected_form_id !== 'all' && $form['id'] != $selected_form_id) {
 				continue;
 			}
 
 			$notifications = isset($form['notifications']) ? $form['notifications'] : [];
+
 			foreach ($notifications as $notif_id => $notif) {
+				$notif_active = isset($notif['isActive']) ? (bool) $notif['isActive'] : true;
+
+				if ($notif_status !== 'all' && ($notif_active ? 'active' : 'inactive') !== $notif_status) {
+					continue;
+				}
+
 				$row = [
 					'form_id' => $form['id'],
 					'form_title' => $form['title'],
 					'notification_id' => $notif_id,
 					'notification_name' => isset($notif['name']) && $notif['name'] ? $notif['name'] : 'Unnamed',
 					'to_type' => isset($notif['toType']) ? $notif['toType'] : 'email',
-					'send_to' => $this->get_recipients($notif, $form['id']),
+					'send_to' => $this->get_recipient_display($this->get_recipients($notif, $form['id'])),
 					'from_name' => isset($notif['fromName']) ? trim($notif['fromName']) : '',
 					'from_email' => isset($notif['from']) ? trim($notif['from']) : '',
 					'reply_to' => isset($notif['replyTo']) ? trim($notif['replyTo']) : '',
 					'bcc' => isset($notif['bcc']) ? trim($notif['bcc']) : '',
 					'subject' => isset($notif['subject']) ? trim($notif['subject']) : '',
 				];
+
 				$data[] = $row;
 			}
 		}
+
 		$this->data = $data;
 	}
 
 	private function get_recipients($notification, $form_id) {
 		$recipients = [];
+
 		$to_type = isset($notification['toType']) ? $notification['toType'] : 'email';
 		$to = isset($notification['to']) ? trim($notification['to']) : '';
 
@@ -191,6 +221,11 @@ class notification_Review_Table extends WP_List_Table {
 		$cc = isset($notification['cc']) ? trim($notification['cc']) : '';
 		if ($cc) {
 			$recipients[] = $this->get_recipient_display($cc);
+		}
+
+		$bcc = isset($notification['bcc']) ? trim($notification['bcc']) : '';
+		if ($bcc) {
+			$recipients[] = $this->get_recipient_display($bcc);
 		}
 
 		return implode(', ', $recipients);
@@ -246,19 +281,23 @@ class notification_Review_Table extends WP_List_Table {
 		$this->_column_headers = [$columns, $hidden, $sortable];
 
 		$data = $this->data;
+
 		$search = '';
 		$orderby = 'form_id';
 		$order = 'asc';
+
 		if ( isset( $_REQUEST['notification_review_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['notification_review_nonce'] ) ), 'notification_review_action' ) ) {
 			$search = isset( $_REQUEST['s'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['s'] ) ) : '';
 			$orderby = isset( $_REQUEST['orderby'] ) ? sanitize_key( wp_unslash( $_REQUEST['orderby'] ) ) : 'form_id';
 			$order = isset( $_REQUEST['order'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['order'] ) ) : 'asc';
 		}
+
 		// Validate orderby against sortable columns
 		$sortable_columns = $this->get_sortable_columns();
 		if ( ! array_key_exists( $orderby, $sortable_columns ) ) {
 			$orderby = 'form_id';
 		}
+
 		// Validate order
 		if ( ! in_array( $order, [ 'asc', 'desc' ], true ) ) {
 			$order = 'asc';
@@ -289,9 +328,19 @@ class notification_Review_Table extends WP_List_Table {
 		?>
 		<div class="tablenav top">
 			<div class="alignleft actions">
+				<!-- Search Box -->
 				<?php $this->search_box('Search by email or subject', 'search_id'); ?>
-				<?php $this->status_filter(); ?>
+				
+				<!-- Form Selector -->
 				<?php $this->form_title_filter(); ?>
+				
+				<!-- Form Status Filter -->
+				<?php $this->status_filter(); ?>
+				
+				<!-- Notification Status Filter -->
+				<?php $this->notif_status_filter(); ?>
+				
+				<!-- Reset Filters -->
 				<p class="notification-filter">
 					<button type="button" id="reset-filters" class="button">Reset Filters</button>
 				</p>
@@ -316,12 +365,25 @@ class notification_Review_Table extends WP_List_Table {
 		<?php
 	}
 
+	public function notif_status_filter() {
+		$notif_status = isset( $_REQUEST['notification_review_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['notification_review_nonce'] ) ), 'notification_review_action' ) && isset( $_REQUEST['notif_status'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['notif_status'] ) ) : 'all';
+		?>
+		<p class="notification-filter">
+			<select name="notif_status" id="notif-status-filter">
+				<option value="all" <?php selected($notif_status, 'all'); ?>>All Notifications</option>
+				<option value="active" <?php selected($notif_status, 'active'); ?>>Active Notifications</option>
+				<option value="inactive" <?php selected($notif_status, 'inactive'); ?>>Inactive Notifications</option>
+			</select>
+			<?php submit_button('Filter by Notification Status', '', '', false, ['id' => 'notif-status-submit']); ?>
+		</p>
+		<?php
+	}
+
 	public function form_title_filter() {
 		$status = isset( $_REQUEST['notification_review_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['notification_review_nonce'] ) ), 'notification_review_action' ) && isset( $_REQUEST['status'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['status'] ) ) : 'active';
 		$selected_form_id = isset( $_REQUEST['notification_review_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['notification_review_nonce'] ) ), 'notification_review_action' ) && isset( $_REQUEST['form_id'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['form_id'] ) ) : 'all';
 		$forms = GFAPI::get_forms(null, false); // Include inactive forms
 		$filtered_forms = [];
-
 		foreach ($forms as $form) {
 			$form_status = isset($form['is_active']) && (string) $form['is_active'] === '1' ? 'active' : 'inactive';
 			if ($status !== 'all' && $form_status !== $status) {
@@ -329,7 +391,6 @@ class notification_Review_Table extends WP_List_Table {
 			}
 			$filtered_forms[] = $form;
 		}
-
 		// Sort forms alphabetically by title
 		usort($filtered_forms, function($a, $b) {
 			return strcmp($a['title'], $b['title']);
