@@ -1,14 +1,17 @@
 <?php
-/*
-Plugin Name: Notification Review for Gravity Forms
-Plugin URI: https://grantbivens.com/notification-review.html
-Description: Adds a "Notification Review" submenu item under Forms to display a table of all Gravity Forms notification with Send To, From Name, From Email, Reply To, BCC, and Subject, with filtering by form status, form title, and search by email or subject.
-Version: 1.3
-Author: Grant Bivens
-Author URI: https://www.grantbivens.com
-License: GPLv2
-License URI: https://www.gnu.org/licenses/gpl-2.0.html
-*/
+/**
+ * Plugin Name:       Notification Review for Gravity Forms
+ * Plugin URI:        https://www.lunr.pro/plugins/notification-review
+ * Description:       Adds a "Notification Review" submenu item under Forms to display a table of all Gravity Forms notifications with Send To, From Name, From Email, Reply To, BCC, and Subject, with filtering by form status, form title, and search by email or subject.
+ * Version:           1.4
+ * Author:            LunrPro
+ * Author URI:        https://www.lunr.pro
+ * License:           GPL-2.0+
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain:       notification-review-for-gravity-forms
+ * Requires at least: 6.0
+ * Requires PHP:      7.4
+ */
 
 if (!defined('ABSPATH')) {
 	exit; // Exit if accessed directly
