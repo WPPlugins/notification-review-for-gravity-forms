@@ -2,9 +2,9 @@
 Contributors: rgbivens
 Tags: gravity forms, notifications, email, form management, admin
 Requires at least: 6.0
-Tested up to: 6.9
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4
+Stable tag: 1.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -63,6 +63,11 @@ No. This plugin only requires Gravity Forms to be installed and active. No other
 3. Viewing all notifications for a single selected form.
 
 == Changelog ==
+
+= 1.4.1 =
+* Bugfix: clicking a column heading to sort did nothing unless a filter or search had been used first. Sorting now works from the default view.
+* Bugfix: sorting by Form ID now sorts numerically (9 before 10) instead of as text. Form Title and Notification Name sorting is now case-insensitive.
+* Tested up to WordPress 7.2.
 
 = 1.4 =
 * Rebranded plugin, bringing it into the LunrPro line of plugins. Check out www.lunr.pro for more info.

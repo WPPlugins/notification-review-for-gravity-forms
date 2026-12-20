@@ -3,7 +3,7 @@
  * Plugin Name:       Notification Review for Gravity Forms
  * Plugin URI:        https://www.lunr.pro/plugins/notification-review
  * Description:       Adds a "Notification Review" submenu item under Forms to display a table of all Gravity Forms notifications with Send To, From Name, From Email, Reply To, BCC, and Subject, with filtering by form status, form title, and search by email or subject.
- * Version:           1.4
+ * Version:           1.4.1
  * Author:            LunrPro
  * Author URI:        https://www.lunr.pro
  * License:           GPL-2.0+
@@ -291,9 +291,19 @@ class notification_Review_Table extends WP_List_Table {
 
 		if ( isset( $_REQUEST['notification_review_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['notification_review_nonce'] ) ), 'notification_review_action' ) ) {
 			$search = isset( $_REQUEST['s'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['s'] ) ) : '';
-			$orderby = isset( $_REQUEST['orderby'] ) ? sanitize_key( wp_unslash( $_REQUEST['orderby'] ) ) : 'form_id';
-			$order = isset( $_REQUEST['order'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['order'] ) ) : 'asc';
 		}
+
+		// Sort parameters only change the display order (no data is changed), and the column
+		// header links don't carry the form nonce, so they are read without it. Both values
+		// are validated against allow-lists below.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_REQUEST['orderby'] ) ) {
+			$orderby = sanitize_key( wp_unslash( $_REQUEST['orderby'] ) );
+		}
+		if ( isset( $_REQUEST['order'] ) ) {
+			$order = strtolower( sanitize_text_field( wp_unslash( $_REQUEST['order'] ) ) );
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
 		// Validate orderby against sortable columns
 		$sortable_columns = $this->get_sortable_columns();
@@ -319,7 +329,10 @@ class notification_Review_Table extends WP_List_Table {
 
 		if (in_array($orderby, ['form_title', 'form_id', 'notification_name'])) {
 			usort($data, function($a, $b) use ($orderby, $order) {
-				$cmp = strcmp($a[$orderby], $b[$orderby]);
+				// Form IDs sort numerically (so 9 comes before 10); text columns sort case-insensitively.
+				$cmp = ( 'form_id' === $orderby )
+					? ( (int) $a['form_id'] <=> (int) $b['form_id'] )
+					: strcasecmp( (string) $a[ $orderby ], (string) $b[ $orderby ] );
 				return ($order === 'asc') ? $cmp : -$cmp;
 			});
 		}
